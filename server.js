@@ -26,9 +26,16 @@ async function sendZalo(chatId, text) {
 function verifyGateCat(raw, header) {
   if (!GATECAT_SECRET) return true; // chưa cấu hình thì bỏ qua kiểm tra
   if (!header) return false;
-  const got = header.replace(/^sha256=/i, "").trim().toLowerCase();
-  const want = crypto.createHmac("sha256", GATECAT_SECRET).update(raw).digest("hex");
-  return got.length === want.length && crypto.timingSafeEqual(Buffer.from(got), Buffer.from(want));
+  const got = header.replace(/^(sha256|v1)=/i, "").trim();
+  const secret = GATECAT_SECRET.trim();
+  // Thử cả 2 kiểu khoá (chuỗi / hex) và 2 kiểu chữ ký (hex / base64)
+  for (const key of [secret, Buffer.from(secret, "hex")]) {
+    const mac = crypto.createHmac("sha256", key).update(raw);
+    const digest = mac.digest();
+    if (got.toLowerCase() === digest.toString("hex") || got === digest.toString("base64")) return true;
+  }
+  console.warn("Chữ ký nhận được:", header, "| độ dài khoá:", secret.length);
+  return false;
 }
 
 // Chưa rõ cấu trúc JSON của GateCat nên in mọi trường dạng "khoá: giá trị".
@@ -72,7 +79,7 @@ http
       // 1) GateCat gửi sự kiện tới đây
       if (req.url.startsWith("/gatecat")) {
         if (!verifyGateCat(raw, req.headers["x-gatecat-signature"])) {
-          console.warn("Sai chữ ký GateCat");
+          console.warn("Sai chữ ký GateCat. Headers:", JSON.stringify(req.headers));
           return reply(res, 401, { ok: false, error: "bad signature" });
         }
         let payload;
