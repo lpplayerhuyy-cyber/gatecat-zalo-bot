@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: gatecat-zalo-bot
+    runtime: node
+    plan: free
+    buildCommand: "echo no build"
+    startCommand: node server.js
+    envVars:
+      - key: GATECAT_SECRET
+        sync: false
+      - key: ZALO_BOT_TOKEN
+        sync: false
+      - key: ZALO_CHAT_ID
+        sync: false
+      - key: ZALO_WEBHOOK_SECRET
+        sync: false
