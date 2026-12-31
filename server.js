@@ -78,8 +78,12 @@ http
 
       // 1) GateCat gửi sự kiện tới đây
       if (req.url.startsWith("/gatecat")) {
-        if (!verifyGateCat(raw, req.headers["x-gatecat-signature"])) {
-          console.warn("Sai chữ ký GateCat. Headers:", JSON.stringify(req.headers));
+        // GateCat không gửi header chữ ký trong ô Discord, nên cho phép xác thực bằng ?key=... trong link
+        const key = new URL(req.url, "http://x").searchParams.get("key");
+        const sig = req.headers["x-gatecat-signature"];
+        const okKey = GATECAT_SECRET && key === GATECAT_SECRET.trim();
+        if (!okKey && !verifyGateCat(raw, sig)) {
+          console.warn("Sai khoá/chữ ký GateCat. Body:", raw.toString("utf8").slice(0, 500));
           return reply(res, 401, { ok: false, error: "bad signature" });
         }
         let payload;
